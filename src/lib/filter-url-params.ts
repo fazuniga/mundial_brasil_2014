@@ -11,7 +11,9 @@ export function parseFixtureFiltersFromSearchParams(
   const selectedRound =
     params.r != null && /^\d+$/.test(params.r) ? Number(params.r) : null;
 
-  let todayOnly = defaults.todayOnly;
+  // A phase deep-link should show that phase's full schedule unless the
+  // today-only filter is explicitly present in the URL.
+  let todayOnly = selectedRound === null ? defaults.todayOnly : false;
   if (params.hoy === "1") todayOnly = true;
   if (params.hoy === "0") todayOnly = false;
 

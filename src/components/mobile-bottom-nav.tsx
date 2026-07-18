@@ -1,19 +1,21 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
+import { appSectionFromPathname } from "@/lib/app-navigation";
 import { cn } from "@/lib/utils";
 
 type MobileBottomNavProps = {
-  active?: "partidos" | "apuestas" | "estadisticas" | "clasificacion" | "perfil" | "admin";
   isAdmin?: boolean;
 };
 
 const itemClass =
   "flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg transition-colors";
 
-export function MobileBottomNav({
-  active = "partidos",
-  isAdmin = false,
-}: MobileBottomNavProps) {
+export function MobileBottomNav({ isAdmin = false }: MobileBottomNavProps) {
+  const pathname = usePathname();
+  const active = appSectionFromPathname(pathname);
   const compact = true;
 
   return (
@@ -25,6 +27,7 @@ export function MobileBottomNav({
     >
       <Link
         href="/partidos"
+        aria-current={active === "partidos" ? "page" : undefined}
         className={cn(
           itemClass,
           compact ? "p-1" : "p-2",
@@ -48,6 +51,7 @@ export function MobileBottomNav({
 
       <Link
         href="/apuestas"
+        aria-current={active === "apuestas" ? "page" : undefined}
         className={cn(
           itemClass,
           compact ? "p-1" : "p-2",
@@ -71,6 +75,7 @@ export function MobileBottomNav({
 
       <Link
         href="/estadisticas"
+        aria-current={active === "estadisticas" ? "page" : undefined}
         className={cn(
           itemClass,
           compact ? "p-1" : "p-2",
@@ -94,6 +99,7 @@ export function MobileBottomNav({
 
       <Link
         href="/clasificacion"
+        aria-current={active === "clasificacion" ? "page" : undefined}
         className={cn(
           itemClass,
           compact ? "p-1" : "p-2",
@@ -117,6 +123,7 @@ export function MobileBottomNav({
 
       <Link
         href="/perfil"
+        aria-current={active === "perfil" ? "page" : undefined}
         className={cn(
           itemClass,
           compact ? "p-1" : "p-2",
@@ -141,6 +148,7 @@ export function MobileBottomNav({
       {isAdmin ? (
         <Link
           href="/admin"
+          aria-current={active === "admin" ? "page" : undefined}
           className={cn(
             itemClass,
             "p-1",

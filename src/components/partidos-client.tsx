@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { FilterField } from "@/components/filter-field";
 import { GroupStandingsSections } from "@/components/group-standings-sections";
@@ -13,6 +12,7 @@ import {
 import { PredictionsSearchBar } from "@/components/predictions/predictions-search-bar";
 import { RoundFilterSelect } from "@/components/round-filter-select";
 import { TodayMatchesToggle } from "@/components/today-matches-toggle";
+import { replaceClientUrl } from "@/lib/client-url";
 import type { GroupStandingRow } from "@/lib/group-standings";
 import type { MatchResultScore } from "@/lib/home-fixtures";
 import { filterFixturesToday } from "@/lib/match-timezone";
@@ -51,8 +51,13 @@ export function PartidosClient({
   initialView,
   initialFilters,
 }: PartidosClientProps) {
-  const router = useRouter();
-  const [view, setView] = useState<PartidosView>(initialView);
+  const [view, setView] = useState<PartidosView>(() =>
+    initialView === "posiciones" &&
+    initialFilters.selectedRound !== null &&
+    initialFilters.selectedRound !== GROUP_STAGE_ROUND_ID
+      ? "partidos"
+      : initialView,
+  );
   const [selectedRound, setSelectedRound] = useState<number | null>(
     initialFilters.selectedRound,
   );
@@ -66,17 +71,11 @@ export function PartidosClient({
   const standingsAvailable =
     selectedRound === null || selectedRound === GROUP_STAGE_ROUND_ID;
 
-  useEffect(() => {
-    if (!standingsAvailable && view === "posiciones") {
-      setView("partidos");
-    }
-  }, [standingsAvailable, view]);
-
   function syncUrl(
     nextView: PartidosView,
     filters: FixtureListFilters,
   ) {
-    router.replace(
+    replaceClientUrl(
       replaceFilterUrl("/partidos", filters, FILTER_DEFAULTS, {
         v: nextView === "posiciones" ? "grupo" : undefined,
       }),
@@ -107,6 +106,9 @@ export function PartidosClient({
 
   function handleRoundChange(roundId: number | null) {
     setSelectedRound(roundId);
+    // Selecting a phase should show its full schedule, not just today's games.
+    const nextTodayOnly = roundId === null ? todayOnly : false;
+    if (nextTodayOnly !== todayOnly) setTodayOnly(nextTodayOnly);
     const nextView =
       roundId !== null && roundId > GROUP_STAGE_ROUND_ID && view === "posiciones"
         ? "partidos"
@@ -115,7 +117,7 @@ export function PartidosClient({
 
     syncUrl(nextView, {
       selectedRound: roundId,
-      todayOnly,
+      todayOnly: nextTodayOnly,
       searchQuery,
     });
   }

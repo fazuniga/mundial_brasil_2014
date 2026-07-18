@@ -2,14 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { MatchPredictionStatsList } from "@/components/closed-match-prediction-stats-list";
-import { MobileBottomNav } from "@/components/mobile-bottom-nav";
-import { SiteHeader } from "@/components/site-header";
 import { SpecialBetsPredictionStats } from "@/components/special-bets-prediction-stats";
 import type { MatchPredictionStatsRow } from "@/lib/closed-match-prediction-stats";
 import { fetchSpecialBetsPredictionStats } from "@/lib/fetch-special-bets-stats";
 import { buildResultsByMatch, type MatchResultScore } from "@/lib/home-fixtures";
 import { buildGoalsByMatch } from "@/lib/match-goals-display";
 import { formatPredictionLockWindowShort } from "@/lib/prediction-lock";
+import { getViewer } from "@/lib/supabase/viewer";
 
 export const metadata: Metadata = {
   title: "Estadísticas · Polla Mundial 2026",
@@ -25,23 +24,13 @@ function sortMatchStats(rows: MatchPredictionStatsRow[]): MatchPredictionStatsRo
 }
 
 export default async function EstadisticasPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const viewer = await getViewer();
 
-  if (!user) {
+  if (!viewer) {
     redirect("/login");
   }
 
-  let isAdmin = false;
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("is_admin")
-    .eq("id", user.id)
-    .maybeSingle();
-  isAdmin = profile?.is_admin ?? false;
-
+  const supabase = await createClient();
   const [
     { data: matchStatsRaw, error: matchStatsError },
     { data: resultsRaw },
@@ -73,40 +62,36 @@ export default async function EstadisticasPage() {
   const goalsByMatch = buildGoalsByMatch(goalsRaw ?? []);
 
   return (
-    <>
-      <SiteHeader userEmail={user.email} isAdmin={isAdmin} activeNav="estadisticas" />
-      <main id="main-content" className="mx-auto flex w-full max-w-7xl flex-col gap-section-gap px-gutter-md py-24 md:pb-8">
-        <header className="space-y-2">
-          <p className="font-geist text-xs font-semibold uppercase tracking-widest text-accent">
-            Polla Mundial 2026
-          </p>
-          <h1 className="font-headline text-2xl font-bold text-primary md:text-3xl">
-            Estadísticas
-          </h1>
-          <p className="font-geist max-w-2xl text-sm text-on-surface-variant">
-            Pronósticos agregados por partido · rondas con pronósticos activos
-          </p>
-        </header>
+    <main id="main-content" className="mx-auto flex w-full max-w-7xl flex-col gap-section-gap px-gutter-md py-24 md:pb-8">
+      <header className="space-y-2">
+        <p className="font-geist text-xs font-semibold uppercase tracking-widest text-accent">
+          Polla Mundial 2026
+        </p>
+        <h1 className="font-headline text-2xl font-bold text-primary md:text-3xl">
+          Estadísticas
+        </h1>
+        <p className="font-geist max-w-2xl text-sm text-on-surface-variant">
+          Pronósticos agregados por partido · rondas con pronósticos activos
+        </p>
+      </header>
 
-        {specialBetsPredictionStats ? (
-          <section className="light-surface-panel overflow-hidden rounded-xl border border-outline-variant/60 bg-white shadow-sm">
-            <SpecialBetsPredictionStats stats={specialBetsPredictionStats} />
-          </section>
-        ) : null}
+      {specialBetsPredictionStats ? (
+        <section className="light-surface-panel overflow-hidden rounded-xl border border-outline-variant/60 bg-white shadow-sm">
+          <SpecialBetsPredictionStats stats={specialBetsPredictionStats} />
+        </section>
+      ) : null}
 
-        {matchStatsError ? (
-          <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 font-geist text-sm text-destructive">
-            No se pudieron cargar las estadísticas. Vuelve a intentar más tarde.
-          </div>
-        ) : (
-          <MatchPredictionStatsList
-            rows={matchStats}
-            resultsByMatch={resultsByMatch}
-            goalsByMatch={goalsByMatch}
-          />
-        )}
-      </main>
-      <MobileBottomNav active="estadisticas" isAdmin={isAdmin} />
-    </>
+      {matchStatsError ? (
+        <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 font-geist text-sm text-destructive">
+          No se pudieron cargar las estadísticas. Vuelve a intentar más tarde.
+        </div>
+      ) : (
+        <MatchPredictionStatsList
+          rows={matchStats}
+          resultsByMatch={resultsByMatch}
+          goalsByMatch={goalsByMatch}
+        />
+      )}
+    </main>
   );
 }

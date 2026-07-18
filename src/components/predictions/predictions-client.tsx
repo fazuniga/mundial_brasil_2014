@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -20,19 +19,17 @@ import { SpecialBetsSection } from "@/components/predictions/special-bets-sectio
 import { TodayMatchesToggle } from "@/components/today-matches-toggle";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { replaceClientUrl } from "@/lib/client-url";
 import type {
   FixtureRow,
-  PlayerRow,
   PredictionRow,
   ScoringRuleRow,
-  TeamRow,
   TournamentPredictionRow,
 } from "@/lib/predictions-types";
 import type { MatchResultDetail, SideBetOutcome } from "@/lib/prediction-scoring";
 import {
   draftHasAnyValue,
   draftsAreEqual,
-  ensureUserPool,
   filterFixturesByRound,
   filterSectionsBySearch,
   getMaxEnabledPredictionRound,
@@ -74,12 +71,9 @@ type PredictionsClientProps = {
   predictionsByMatch: Record<number, PredictionRow>;
   resultsByMatch: Record<number, MatchResultDetail>;
   sideBetsByMatch: Record<number, SideBetOutcome>;
-  players: PlayerRow[];
-  teams: TeamRow[];
   tournamentPrediction: TournamentPredictionRow | null;
   tournamentBetOpen: boolean;
-  poolId: number | null;
-  isAuthenticated: boolean;
+  poolId: number;
 };
 
 function buildInitialDrafts(
@@ -122,12 +116,9 @@ export function PredictionsClient({
   predictionsByMatch,
   resultsByMatch,
   sideBetsByMatch,
-  players,
-  teams,
   tournamentPrediction,
   tournamentBetOpen,
   poolId,
-  isAuthenticated,
 }: PredictionsClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -204,21 +195,6 @@ export function PredictionsClient({
     isTopScorerSaved(tournamentPrediction ?? undefined),
   );
 
-  const tournamentSnapshot = tournamentPrediction
-    ? `${poolId}:${tournamentPrediction.winner_team_id}:${tournamentPrediction.top_scorer_player_id}:${tournamentPrediction.top_scorer_goals}`
-    : `${poolId ?? "guest"}:empty`;
-
-  useEffect(() => {
-    const winner = winnerDraftFromRow(tournamentPrediction ?? undefined);
-    const topScorer = topScorerDraftFromRow(tournamentPrediction ?? undefined);
-    setWinnerDraft(winner);
-    setWinnerBaseline(winner);
-    setTopScorerDraft(topScorer);
-    setTopScorerBaseline(topScorer);
-    setWinnerSaved(isWinnerSaved(tournamentPrediction ?? undefined));
-    setTopScorerSaved(isTopScorerSaved(tournamentPrediction ?? undefined));
-  }, [tournamentSnapshot]);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -251,13 +227,13 @@ export function PredictionsClient({
       filters: FixtureListFilters,
       nextViewMode: FixtureViewMode = viewMode,
     ) => {
-      router.replace(
+      replaceClientUrl(
         replaceFilterUrl("/apuestas", filters, FILTER_DEFAULTS, {
           vm: nextViewMode === "game" ? "juego" : undefined,
         }),
       );
     },
-    [router, viewMode],
+    [viewMode],
   );
 
   useEffect(() => {
@@ -281,9 +257,12 @@ export function PredictionsClient({
 
   function handleRoundChange(roundId: number | null) {
     setSelectedRound(roundId);
+    // Selecting a phase should show its full schedule, not just today's games.
+    const nextTodayOnly = roundId === null ? todayOnly : false;
+    if (nextTodayOnly !== todayOnly) setTodayOnly(nextTodayOnly);
     syncFiltersUrl({
       selectedRound: roundId,
-      todayOnly,
+      todayOnly: nextTodayOnly,
       searchQuery,
     });
   }
@@ -335,11 +314,6 @@ export function PredictionsClient({
   }
 
   async function handleSaveAll() {
-    if (!isAuthenticated) {
-      router.push("/login");
-      return;
-    }
-
     setLoading(true);
     setError(null);
     setSuccess(null);
@@ -478,11 +452,9 @@ export function PredictionsClient({
         return;
       }
 
-      const resolvedPoolId = poolId ?? (await ensureUserPool(supabase, user.id));
-
       if (toSave.length > 0) {
         const rows = toSave.map((row) => ({
-          id_pool: resolvedPoolId,
+          id_pool: poolId,
           id_match: row.id_match,
           goals_home: row.goals_home,
           goals_away: row.goals_away,
@@ -518,7 +490,7 @@ export function PredictionsClient({
           .from("tournament_predictions")
           .upsert(
             {
-              id_pool: resolvedPoolId,
+              id_pool: poolId,
               ...tournamentToSave,
               updated_at: new Date().toISOString(),
             },
@@ -574,32 +546,18 @@ export function PredictionsClient({
   return (
     <div className="light-surface-panel flex flex-col gap-stack-gap lg:flex-row lg:items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-stack-gap">
-        {!isAuthenticated && (
-          <Alert className="border-primary/30 bg-primary/5 text-on-surface">
-            <span className="flex flex-wrap items-center gap-2">
-              <MaterialIcon name="login" className="text-base text-primary" />
-              Inicia sesión para guardar tus pronósticos.
-              <Link href="/login" className="font-medium text-primary hover:underline">
-                Iniciar sesión
-              </Link>
-            </span>
-          </Alert>
-        )}
-
         <div className="lg:hidden">
           <ScoringRulesCard rules={scoringRules} collapsible />
         </div>
 
         {!searchQuery.trim() && (
           <SpecialBetsSection
-            teams={teams}
-            players={players}
             scoringRules={scoringRules}
             winnerDraft={winnerDraft}
             topScorerDraft={topScorerDraft}
             onWinnerChange={handleWinnerChange}
             onTopScorerChange={handleTopScorerChange}
-            disabled={!isAuthenticated || !tournamentBetOpen}
+            disabled={!tournamentBetOpen}
             winnerSaved={winnerSaved}
             topScorerSaved={topScorerSaved}
           />
@@ -698,7 +656,6 @@ export function PredictionsClient({
               sideBetsByMatch={sideBetsByMatch}
               scoringRules={scoringRules}
               onDraftChange={handleDraftChange}
-              isAuthenticated={isAuthenticated}
             />
           ))
         )}
@@ -713,26 +670,24 @@ export function PredictionsClient({
           </Alert>
         )}
 
-        {isAuthenticated && (
-          <div className="mx-2 sticky bottom-20 z-10 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-md md:bottom-4 md:bg-card/95 md:backdrop-blur-sm">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="font-geist text-sm text-on-surface-variant">
-                {pendingCount > 0
-                  ? `${pendingCount} cambio${pendingCount === 1 ? "" : "s"} pendiente${pendingCount === 1 ? "" : "s"}`
-                  : "Sin cambios pendientes"}
-              </p>
-              <Button
-                type="button"
-                onClick={handleSaveAll}
-                disabled={loading || pendingCount === 0}
-                className="w-full sm:w-auto text-white"
-              >
-                <MaterialIcon name="save" className="text-[16px]" />
-                {loading ? "Guardando…" : "Guardar todo"}
-              </Button>
-            </div>
+        <div className="mx-2 sticky bottom-20 z-10 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-md md:bottom-4 md:bg-card/95 md:backdrop-blur-sm">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-geist text-sm text-on-surface-variant">
+              {pendingCount > 0
+                ? `${pendingCount} cambio${pendingCount === 1 ? "" : "s"} pendiente${pendingCount === 1 ? "" : "s"}`
+                : "Sin cambios pendientes"}
+            </p>
+            <Button
+              type="button"
+              onClick={handleSaveAll}
+              disabled={loading || pendingCount === 0}
+              className="w-full sm:w-auto text-white"
+            >
+              <MaterialIcon name="save" className="text-[16px]" />
+              {loading ? "Guardando…" : "Guardar todo"}
+            </Button>
           </div>
-        )}
+        </div>
       </div>
 
       <aside className="hidden w-full shrink-0 lg:block lg:w-72 xl:w-80">

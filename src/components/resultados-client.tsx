@@ -1,13 +1,14 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useMemo, useState } from "react";
 import { MaterialIcon } from "@/components/material-icon";
 import { FilterField } from "@/components/filter-field";
 import { MatchResultsFeed } from "@/components/match-results-feed";
 import { PredictionsSearchBar } from "@/components/predictions/predictions-search-bar";
 import { RoundFilterSelect } from "@/components/round-filter-select";
 import { TodayMatchesToggle } from "@/components/today-matches-toggle";
+import { replaceClientUrl } from "@/lib/client-url";
 import type { MatchResultScore } from "@/lib/home-fixtures";
 import { filterFixturesToday } from "@/lib/match-timezone";
 import type { MatchGoalPublicRow } from "@/lib/match-goals-display";
@@ -41,15 +42,12 @@ export function ResultadosClient({
   initialRoundId = null,
   syncRoundToUrl = false,
 }: ResultadosClientProps) {
-  const router = useRouter();
   const pathname = usePathname();
-  const [todayOnly, setTodayOnly] = useState(true);
+  const [todayOnly, setTodayOnly] = useState(() => initialRoundId == null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedRound, setSelectedRound] = useState<number | null>(initialRoundId);
-
-  useEffect(() => {
-    setSelectedRound(initialRoundId);
-  }, [initialRoundId]);
+  const [selectedRound, setSelectedRound] = useState<number | null>(
+    () => initialRoundId,
+  );
 
   const roundName = useMemo(
     () => rounds.find((round) => round.id_round === selectedRound)?.name_round ?? null,
@@ -68,8 +66,10 @@ export function ResultadosClient({
 
   function handleRoundChange(roundId: number | null) {
     setSelectedRound(roundId);
+    // Selecting a phase should show its full schedule, not just today's games.
+    if (roundId != null) setTodayOnly(false);
     if (syncRoundToUrl && pathname) {
-      router.replace(buildResultsUrl(pathname, roundId));
+      replaceClientUrl(buildResultsUrl(pathname, roundId));
     }
   }
 
