@@ -17,7 +17,7 @@ export function FilterField({
   labelClassName,
 }: FilterFieldProps) {
   const labelClass = cn(
-    "font-geist text-sm font-medium leading-5 text-on-surface",
+    "font-geist text-sm font-medium leading-5 text-white",
     labelClassName,
   );
 

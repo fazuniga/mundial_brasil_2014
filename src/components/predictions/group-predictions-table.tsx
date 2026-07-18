@@ -44,7 +44,6 @@ type GroupPredictionsTableProps = {
     field: keyof PredictionDraft,
     value: string,
   ) => void;
-  isAuthenticated: boolean;
 };
 
 export function GroupPredictionsTable({
@@ -57,7 +56,6 @@ export function GroupPredictionsTable({
   sideBetsByMatch,
   scoringRules,
   onDraftChange,
-  isAuthenticated,
 }: GroupPredictionsTableProps) {
   const [expandedMatches, setExpandedMatches] = useState<Set<number>>(new Set());
 
@@ -126,7 +124,6 @@ export function GroupPredictionsTable({
               sideBetsByMatch={sideBetsByMatch}
               scoringRules={scoringRules}
               onDraftChange={onDraftChange}
-              isAuthenticated={isAuthenticated}
             />
           );
         })}
@@ -163,8 +160,7 @@ export function GroupPredictionsTable({
                 firstGoalMinute: "",
               };
               const lock = getFixturePredictionLock(fixture);
-              const isLocked = lock !== "open";
-              const canEdit = isAuthenticated && lock === "open";
+              const canEdit = lock === "open";
               const { dateShort, timeShort } = formatFixtureDateTime(
                 fixture.match_date,
                 fixture.match_time,

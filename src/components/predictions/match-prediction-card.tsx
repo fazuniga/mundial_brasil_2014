@@ -33,7 +33,6 @@ type MatchPredictionCardProps = {
     field: keyof PredictionDraft,
     value: string,
   ) => void;
-  isAuthenticated: boolean;
 };
 
 export function MatchPredictionCard({
@@ -44,13 +43,12 @@ export function MatchPredictionCard({
   sideBetsByMatch,
   scoringRules,
   onDraftChange,
-  isAuthenticated,
 }: MatchPredictionCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   const lock = getFixturePredictionLock(fixture);
   const isLocked = lock !== "open";
-  const canEdit = isAuthenticated && lock === "open";
+  const canEdit = lock === "open";
   const { dateShort, timeShort } = formatFixtureDateTime(
     fixture.match_date,
     fixture.match_time,

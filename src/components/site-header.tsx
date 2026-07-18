@@ -1,21 +1,32 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { MaterialIcon } from "@/components/material-icon";
+import { appSectionFromPathname } from "@/lib/app-navigation";
 import { cn } from "@/lib/utils";
 
 type SiteHeaderProps = {
   userEmail?: string | null;
   isAdmin?: boolean;
-  activeNav?: "partidos" | "apuestas" | "estadisticas" | "clasificacion" | "perfil";
 };
+
+type HeaderNavKey =
+  | "partidos"
+  | "apuestas"
+  | "estadisticas"
+  | "clasificacion"
+  | "perfil";
 
 const navLinkClass =
   "flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150 motion-safe:active:scale-95";
 
-export function SiteHeader({
-  userEmail,
-  isAdmin = false,
-  activeNav = "partidos",
-}: SiteHeaderProps) {
+export function SiteHeader({ userEmail, isAdmin = false }: SiteHeaderProps) {
+  const pathname = usePathname();
+  const section = appSectionFromPathname(pathname);
+  // Desktop: Admin is a separate CTA; highlight Perfil while on /admin.
+  const activeNav: HeaderNavKey = section === "admin" ? "perfil" : section;
+
   return (
     <header className="fixed top-0 z-50 w-full border-b border-outline-variant/40 bg-surface/95 shadow-sm backdrop-blur-md">
       <div className="mx-auto flex h-header-height w-full max-w-7xl items-center justify-between px-gutter-md">
@@ -29,6 +40,7 @@ export function SiteHeader({
         <nav className="hidden items-center gap-2 md:flex">
           <Link
             href="/partidos"
+            aria-current={activeNav === "partidos" ? "page" : undefined}
             className={cn(
               navLinkClass,
               activeNav === "partidos"
@@ -45,6 +57,7 @@ export function SiteHeader({
           </Link>
           <Link
             href="/apuestas"
+            aria-current={activeNav === "apuestas" ? "page" : undefined}
             className={cn(
               navLinkClass,
               activeNav === "apuestas"
@@ -57,6 +70,7 @@ export function SiteHeader({
           </Link>
           <Link
             href="/estadisticas"
+            aria-current={activeNav === "estadisticas" ? "page" : undefined}
             className={cn(
               navLinkClass,
               activeNav === "estadisticas"
@@ -73,6 +87,7 @@ export function SiteHeader({
           </Link>
           <Link
             href="/clasificacion"
+            aria-current={activeNav === "clasificacion" ? "page" : undefined}
             className={cn(
               navLinkClass,
               activeNav === "clasificacion"
@@ -89,6 +104,9 @@ export function SiteHeader({
           </Link>
           <Link
             href="/perfil"
+            aria-current={
+              activeNav === "perfil" && section !== "admin" ? "page" : undefined
+            }
             className={cn(
               navLinkClass,
               activeNav === "perfil"
@@ -107,6 +125,7 @@ export function SiteHeader({
               {isAdmin ? (
                 <Link
                   href="/admin"
+                  aria-current={section === "admin" ? "page" : undefined}
                   className={cn(
                     navLinkClass,
                     "border border-accent/30 bg-accent/10 text-primary hover:bg-accent/20",

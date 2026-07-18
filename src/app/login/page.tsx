@@ -1,41 +1,18 @@
 "use client";
 
-import { createClient } from "@/lib/supabase/client";
 import { MaterialIcon } from "@/components/material-icon";
 import { Alert } from "@/components/ui/alert";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useActionState } from "react";
+import { login, type LoginFormState } from "./actions";
 
 const inputClassName =
   "h-10 rounded border border-outline-variant bg-surface-container-lowest px-3 text-sm text-on-surface transition-[border-color,box-shadow] placeholder:text-on-surface-variant/60 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20";
 
-export default function LoginPage() {
-  const router = useRouter();
-  const emailRef = useRef<HTMLInputElement>(null);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+const initialState: LoginFormState = { error: null, email: "" };
 
-  async function handleLogin(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    const supabase = createClient();
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    setLoading(false);
-    if (signInError) {
-      setError(signInError.message);
-      emailRef.current?.focus();
-      return;
-    }
-    router.push("/");
-    router.refresh();
-  }
+export default function LoginPage() {
+  const [state, formAction, pending] = useActionState(login, initialState);
 
   return (
     <main id="main-content" className="flex min-h-screen flex-grow items-center justify-center p-gutter-md">
@@ -56,7 +33,7 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-4">
+            <form action={formAction} className="space-y-4">
               <div className="flex flex-col gap-2">
                 <label
                   htmlFor="email"
@@ -65,7 +42,6 @@ export default function LoginPage() {
                   Correo electrónico
                 </label>
                 <input
-                  ref={emailRef}
                   id="email"
                   name="email"
                   type="email"
@@ -73,8 +49,7 @@ export default function LoginPage() {
                   autoComplete="email"
                   spellCheck={false}
                   placeholder="nombre@ejemplo.com…"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  defaultValue={state.email}
                   className={inputClassName}
                 />
               </div>
@@ -93,21 +68,19 @@ export default function LoginPage() {
                   required
                   autoComplete="current-password"
                   placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
                   className={inputClassName}
                 />
               </div>
 
-              {error && <Alert variant="destructive">{error}</Alert>}
+              {state.error && <Alert variant="destructive">{state.error}</Alert>}
 
               <div className="pt-4">
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={pending}
                   className="font-geist flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-xs font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary-container motion-safe:active:scale-[0.98] disabled:opacity-50"
                 >
-                  {loading ? "Iniciando sesión…" : "Iniciar sesión"}
+                  {pending ? "Iniciando sesión…" : "Iniciar sesión"}
                   <MaterialIcon name="login" className="text-[18px]" />
                 </button>
               </div>

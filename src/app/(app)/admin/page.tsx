@@ -1,7 +1,5 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { MobileBottomNav } from "@/components/mobile-bottom-nav";
-import { SiteHeader } from "@/components/site-header";
 import { AdminClient } from "@/components/admin/admin-client";
 import { AdminPoolsSection } from "@/components/admin/admin-pools-section";
 import { AdminSquadsSection } from "@/components/admin/admin-squads-section";
@@ -15,27 +13,20 @@ import type {
   MatchResultRow,
 } from "@/lib/admin-types";
 import { filterAdminVisibleFixtures } from "@/lib/admin-utils";
+import { getViewer } from "@/lib/supabase/viewer";
 
 export default async function AdminPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const viewer = await getViewer();
 
-  if (!user) {
+  if (!viewer) {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("is_admin")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile?.is_admin) {
+  if (!viewer.isAdmin) {
     redirect("/");
   }
 
+  const supabase = await createClient();
   const [
     { data: fixturesRaw },
     { data: roundsRaw },
@@ -169,44 +160,40 @@ export default async function AdminPage() {
   }
 
   return (
-    <>
-      <SiteHeader userEmail={user.email} isAdmin activeNav="perfil" />
-      <main id="main-content" className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-gutter-md py-24 md:pb-8">
-        <header className="space-y-3">
-          <p className="font-geist text-sm font-semibold uppercase tracking-widest text-accent">
-            Administración
-          </p>
-          <h1 className="font-headline text-3xl font-bold text-primary md:text-4xl">
-            Panel de administración
-          </h1>
-          <p className="font-geist max-w-2xl text-base leading-relaxed text-on-surface-variant">
-            Carga marcadores y goles de cada partido. El goleador del torneo y el
-            primer gol se calculan automáticamente. Solo usuarios con permiso de
-            administrador.
-          </p>
-        </header>
+    <main id="main-content" className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-gutter-md py-24 md:pb-8">
+      <header className="space-y-3">
+        <p className="font-geist text-sm font-semibold uppercase tracking-widest text-accent">
+          Administración
+        </p>
+        <h1 className="font-headline text-3xl font-bold text-primary md:text-4xl">
+          Panel de administración
+        </h1>
+        <p className="font-geist max-w-2xl text-base leading-relaxed text-on-surface-variant">
+          Carga marcadores y goles de cada partido. El goleador del torneo y el
+          primer gol se calculan automáticamente. Solo usuarios con permiso de
+          administrador.
+        </p>
+      </header>
 
-        <AdminRoundPhases rounds={roundsRaw ?? []} />
+      <AdminRoundPhases rounds={roundsRaw ?? []} />
 
-        <AdminPoolsSection pools={adminPools} />
+      <AdminPoolsSection pools={adminPools} />
 
-        <AdminSquadsSection teams={adminTeams} players={players} />
+      <AdminSquadsSection teams={adminTeams} players={players} />
 
-        <AdminClient
-          fixtures={fixtures}
-          rounds={(roundsRaw ?? []).map((round) => ({
-            id_round: round.id_round,
-            name_round: round.name_round,
-          }))}
-          resultsByMatch={resultsByMatch}
-          goalsByMatch={goalsByMatch}
-          players={players}
-          topScorerSummary={topScorerSummary}
-          winnerSummary={winnerSummaryRaw}
-          specialBetsSettings={specialBetsSettings}
-        />
-      </main>
-      <MobileBottomNav active="admin" isAdmin />
-    </>
+      <AdminClient
+        fixtures={fixtures}
+        rounds={(roundsRaw ?? []).map((round) => ({
+          id_round: round.id_round,
+          name_round: round.name_round,
+        }))}
+        resultsByMatch={resultsByMatch}
+        goalsByMatch={goalsByMatch}
+        players={players}
+        topScorerSummary={topScorerSummary}
+        winnerSummary={winnerSummaryRaw}
+        specialBetsSettings={specialBetsSettings}
+      />
+    </main>
   );
 }

@@ -26,6 +26,8 @@ export function TeamFlag({ code, country, className }: TeamFlagProps) {
           alt={`Bandera de ${country}`}
           width={80}
           height={80}
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover"
           onError={(e) => {
             e.currentTarget.style.display = "none";

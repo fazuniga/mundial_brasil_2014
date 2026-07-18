@@ -86,7 +86,7 @@ html {
   --font-display: var(--font-plus-jakarta);
   --font-headline: var(--font-plus-jakarta);
   --font-geist: var(--font-geist-sans);
-  --font-mono: var(--font-jetbrains-mono);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);

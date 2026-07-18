@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
-import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import { PartidosClient } from "@/components/partidos-client";
 import type { PartidosView } from "@/components/partidos-view-select";
-import { SiteHeader } from "@/components/site-header";
 import {
   GROUP_CODES,
   groupStandingsByCode,
@@ -16,6 +14,7 @@ import {
   parseFixtureFiltersFromSearchParams,
 } from "@/lib/filter-url-params";
 import { ensureUserPool } from "@/lib/predictions-utils";
+import { getViewer } from "@/lib/supabase/viewer";
 
 export const metadata: Metadata = {
   title: "Partidos · Polla Mundial 2026",
@@ -26,6 +25,7 @@ type PartidosPageProps = {
 };
 
 export default async function PartidosPage({ searchParams }: PartidosPageProps) {
+  const viewerPromise = getViewer();
   const params = await searchParams;
   const initialView: PartidosView = params.v === "grupo" ? "posiciones" : "partidos";
   const initialFilters = parseFixtureFiltersFromSearchParams(params, {
@@ -33,19 +33,6 @@ export default async function PartidosPage({ searchParams }: PartidosPageProps) 
   });
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  let isAdmin = false;
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("is_admin")
-      .eq("id", user.id)
-      .maybeSingle();
-    isAdmin = profile?.is_admin ?? false;
-  }
 
   const [
     { data: standingsRaw, error: standingsError },
@@ -78,6 +65,7 @@ export default async function PartidosPage({ searchParams }: PartidosPageProps) 
       .order("id_match")
       .order("minute"),
   ]);
+  const viewer = await viewerPromise;
 
   const standings = (standingsRaw ?? []) as GroupStandingRow[];
   const groupedMap = groupStandingsByCode(standings);
@@ -91,8 +79,8 @@ export default async function PartidosPage({ searchParams }: PartidosPageProps) 
   const fixtures = (fixturesRaw ?? []) as FixtureRow[];
 
   const predictionsByMatch: Record<number, PredictionRow> = {};
-  if (user) {
-    const poolId = await ensureUserPool(supabase, user.id);
+  if (viewer) {
+    const poolId = await ensureUserPool(supabase, viewer.id);
     const { data: predictions } = await supabase
       .from("predictions")
       .select("id_pool, id_match, goals_home, goals_away, extra_time, first_goal_minute")
@@ -106,40 +94,36 @@ export default async function PartidosPage({ searchParams }: PartidosPageProps) 
   const error = standingsError ?? fixturesError;
 
   return (
-    <>
-      <SiteHeader userEmail={user?.email} isAdmin={isAdmin} activeNav="partidos" />
-      <main id="main-content" className="mx-auto flex w-full max-w-5xl flex-col gap-section-gap px-gutter-md py-24 md:pb-8">
-        <header className="space-y-2">
-          <p className="font-geist text-xs font-semibold uppercase tracking-widest text-accent">
-            Torneo
-          </p>
-          <h1 className="font-headline text-2xl font-bold text-primary md:text-3xl">
-            Partidos
-          </h1>
-          <p className="font-geist max-w-2xl text-sm text-on-surface-variant">
-            Resultados oficiales por partido y posiciones de la Fase de Grupos.
-          </p>
-        </header>
+    <main id="main-content" className="mx-auto flex w-full max-w-5xl flex-col gap-section-gap px-gutter-md py-24 md:pb-8">
+      <header className="space-y-2">
+        <p className="font-geist text-xs font-semibold uppercase tracking-widest text-accent">
+          Torneo
+        </p>
+        <h1 className="font-headline text-2xl font-bold text-primary md:text-3xl">
+          Partidos
+        </h1>
+        <p className="font-geist max-w-2xl text-sm text-on-surface-variant">
+          Resultados oficiales por partido y posiciones de la Fase de Grupos.
+        </p>
+      </header>
 
-        {error ? (
-          <div className="light-surface-panel rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 font-geist text-sm text-destructive">
-            No se pudieron cargar los datos del torneo. Vuelve a intentar más tarde.
-          </div>
-        ) : (
-          <PartidosClient
-            grouped={grouped}
-            fixtures={fixtures}
-            resultsByMatch={resultsByMatch}
-            goalsByMatch={goalsByMatch}
-            predictionsByMatch={
-              Object.keys(predictionsByMatch).length > 0 ? predictionsByMatch : undefined
-            }
-            initialView={initialView}
-            initialFilters={initialFilters}
-          />
-        )}
-      </main>
-      <MobileBottomNav active="partidos" isAdmin={isAdmin} />
-    </>
+      {error ? (
+        <div className="light-surface-panel rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 font-geist text-sm text-destructive">
+          No se pudieron cargar los datos del torneo. Vuelve a intentar más tarde.
+        </div>
+      ) : (
+        <PartidosClient
+          grouped={grouped}
+          fixtures={fixtures}
+          resultsByMatch={resultsByMatch}
+          goalsByMatch={goalsByMatch}
+          predictionsByMatch={
+            Object.keys(predictionsByMatch).length > 0 ? predictionsByMatch : undefined
+          }
+          initialView={initialView}
+          initialFilters={initialFilters}
+        />
+      )}
+    </main>
   );
 }
