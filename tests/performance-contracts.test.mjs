@@ -248,6 +248,21 @@ test("guest apuestas returns before tournament queries", async () => {
   }
 });
 
+test("tournament winner summary scores resolved Final sides", async () => {
+  const sql = await source(
+    "supabase/migrations/20260719221835_fix_tournament_winner_resolved_teams.sql",
+  );
+  assert.match(sql, /CREATE OR REPLACE VIEW public\.v_tournament_winner_summary/i);
+  assert.match(sql, /match_side_resolution_cache/i);
+  assert.match(sql, /th\.id_group IS NOT NULL/i);
+  assert.match(sql, /ta\.id_group IS NOT NULL/i);
+  assert.match(sql, /match_result_winner_team_id\s*\(/i);
+  assert.doesNotMatch(
+    sql,
+    /FROM public\.matches m\s+JOIN public\.match_results mr[^\n]*\n\s+WHERE m\.id_round = 7/i,
+  );
+});
+
 test("special bet catalogs load lazily once and can retry errors", async () => {
   const catalog = await source("src/lib/predictions-catalog.ts");
   assert.match(catalog, /from ["']@\/lib\/supabase\/client["']/);
